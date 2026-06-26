@@ -1,264 +1,208 @@
 # 📦 Guardião do Almoxarifado
 
-Sistema de Controle de Estoque com Autenticação JWT, Controle de Acesso por Perfis e Auditoria.
+API REST de gerenciamento de estoque com autenticação JWT, controle de acesso por perfil, movimentações e relatórios.
 
----
+## Tecnologias utilizadas
 
-# 🏗️ Arquitetura Geral
+- Node.js
+- Express
+- MongoDB Atlas
+- Mongoose
+- JSON Web Tokens (JWT)
+- bcryptjs
+- dotenv
 
-```mermaid
-flowchart LR
+## Estrutura do projeto
 
-A[Frontend] --> B[API REST Node.js + Express]
-B --> C[Middleware JWT]
-C --> D[Controllers]
-D --> E[Services]
-E --> F[Repositories]
-F --> G[(MongoDB)]
+```
+src/
+├── config/
+│   └── db.js
+├── controllers/
+│   ├── authController.js
+│   ├── produtoController.js
+│   ├── movimentacaoController.js
+│   └── relatorioController.js
+├── middlewares/
+│   ├── authMiddleware.js
+│   └── roleMiddleware.js
+├── models/
+│   ├── User.js
+│   ├── Produto.js
+│   └── Movimentacao.js
+├── repositories/
+│   ├── userRepository.js
+│   ├── produtoRepository.js
+│   └── movimentacaoRepository.js
+├── routes/
+│   ├── authRoutes.js
+│   ├── produtoRoutes.js
+│   ├── movimentacaoRoutes.js
+│   └── relatorioRoutes.js
+└── app.js
 
-C --> H[Controle de Permissões]
-
-H --> I[ADMIN]
-H --> J[GERENTE]
-H --> K[OPERADOR]
-
-D --> L[Sistema de Auditoria]
-L --> G
+server.js
+.env.example
+.gitignore
+package.json
+README.md
 ```
 
----
+## Instalação
 
-# 🔐 Fluxo de Autenticação
+1. Clone o repositório
 
-```mermaid
-sequenceDiagram
-
-participant U as Usuário
-participant API as API
-participant DB as MongoDB
-
-U->>API: Login (email/senha)
-API->>DB: Buscar usuário
-DB-->>API: Dados do usuário
-
-API->>API: Validar senha
-API->>API: Gerar JWT
-
-API-->>U: Token JWT
-
-U->>API: Requisição protegida
-API->>API: Validar JWT
-API->>API: Verificar Perfil
-
-API-->>U: Resposta autorizada
+```bash
+git clone <repo-url>
+cd Atividade-API-estoque-lions
 ```
 
----
+2. Instale as dependências
 
-# 👥 Casos de Uso
-
-```mermaid
-flowchart LR
-
-ADMIN[Administrador]
-GERENTE[Gerente]
-OPERADOR[Operador]
-
-UC1[Gerenciar Usuários]
-UC2[Gerenciar Perfis]
-UC3[Gerenciar Produtos]
-UC4[Gerenciar Categorias]
-UC5[Registrar Entradas]
-UC6[Registrar Saídas]
-UC7[Consultar Estoque]
-UC8[Gerar Relatórios]
-UC9[Visualizar Auditoria]
-
-ADMIN --> UC1
-ADMIN --> UC2
-ADMIN --> UC3
-ADMIN --> UC4
-ADMIN --> UC5
-ADMIN --> UC6
-ADMIN --> UC7
-ADMIN --> UC8
-ADMIN --> UC9
-
-GERENTE --> UC3
-GERENTE --> UC4
-GERENTE --> UC5
-GERENTE --> UC6
-GERENTE --> UC7
-GERENTE --> UC8
-
-OPERADOR --> UC5
-OPERADOR --> UC6
-OPERADOR --> UC7
+```bash
+npm install
 ```
 
----
+3. Crie o arquivo `.env`
 
-# 📚 Diagrama de Classes
-
-```mermaid
-classDiagram
-
-class Usuario {
-    +String id
-    +String nome
-    +String email
-    +String senhaHash
-    +String perfil
-    +Boolean ativo
-    +Date createdAt
-    +Date updatedAt
-}
-
-class Categoria {
-    +String id
-    +String nome
-    +String descricao
-}
-
-class Produto {
-    +String id
-    +String codigo
-    +String nome
-    +String descricao
-    +Number quantidade
-    +Number estoqueMinimo
-    +String unidade
-    +Boolean ativo
-}
-
-class Movimentacao {
-    +String id
-    +String tipo
-    +Number quantidade
-    +String observacao
-    +Date data
-}
-
-class Auditoria {
-    +String id
-    +String acao
-    +String entidade
-    +String entidadeId
-    +Date data
-}
-
-Categoria "1" --> "*" Produto
-Produto "1" --> "*" Movimentacao
-Usuario "1" --> "*" Movimentacao
-Usuario "1" --> "*" Auditoria
+```bash
+copy .env.example .env
 ```
 
----
+4. Preencha as variáveis de ambiente
 
-# 🗄️ Modelo de Banco de Dados (ERD)
-
-```mermaid
-erDiagram
-
-USUARIOS {
-    string id PK
-    string nome
-    string email
-    string senhaHash
-    string perfil
-    boolean ativo
-}
-
-CATEGORIAS {
-    string id PK
-    string nome
-    string descricao
-}
-
-PRODUTOS {
-    string id PK
-    string codigo
-    string nome
-    string descricao
-    number quantidade
-    number estoqueMinimo
-    string unidade
-    string categoriaId FK
-}
-
-MOVIMENTACOES {
-    string id PK
-    string tipo
-    number quantidade
-    date data
-    string usuarioId FK
-    string produtoId FK
-}
-
-AUDITORIAS {
-    string id PK
-    string acao
-    string entidade
-    string entidadeId
-    date data
-    string usuarioId FK
-}
-
-CATEGORIAS ||--o{ PRODUTOS : possui
-PRODUTOS ||--o{ MOVIMENTACOES : gera
-USUARIOS ||--o{ MOVIMENTACOES : realiza
-USUARIOS ||--o{ AUDITORIAS : registra
+```
+PORT=3000
+MONGO_URI=seu_mongodb_atlas_connection_string
+JWT_SECRET=uma_chave_secreta
 ```
 
----
+## Execução
 
-# 📦 Fluxo de Movimentação de Estoque
-
-```mermaid
-flowchart TD
-
-A[Solicitação de Movimentação] --> B{Tipo}
-
-B -->|Entrada| C[Validar Produto]
-C --> D[Atualizar Quantidade]
-D --> E[Registrar Movimentação]
-E --> F[Registrar Auditoria]
-F --> G[Fim]
-
-B -->|Saída| H[Verificar Estoque]
-
-H --> I{Quantidade Disponível?}
-
-I -->|Não| J[Retornar Erro]
-
-I -->|Sim| K[Atualizar Estoque]
-K --> L[Registrar Movimentação]
-L --> M[Registrar Auditoria]
-M --> G
+```bash
+npm run dev
 ```
 
----
+ou
 
-# 🏛️ Estrutura da Aplicação
-
-```mermaid
-flowchart TD
-
-src --> controllers
-src --> services
-src --> repositories
-src --> models
-src --> routes
-src --> middlewares
-src --> validators
-src --> utils
-src --> config
-
-controllers --> services
-services --> repositories
-repositories --> models
-models --> mongodb[(MongoDB)]
+```bash
+npm start
 ```
+
+## Rotas disponíveis
+
+### Autenticação
+
+- `POST /auth/register`
+- `POST /auth/login`
+
+### Produtos
+
+- `POST /produtos` - ADMIN
+- `GET /produtos`
+- `GET /produtos/:id`
+- `PUT /produtos/:id` - ADMIN
+- `DELETE /produtos/:id` - ADMIN
+
+### Movimentações
+
+- `POST /movimentacoes` - ADMIN
+
+### Relatórios
+
+- `GET /relatorios/saldo`
+- `GET /relatorios/historico`
+
+## Exemplo de uso
+
+### Cadastro de usuário
+
+```json
+POST /auth/register
+{
+  "nome": "Administrador",
+  "email": "admin@email.com",
+  "senha": "123456",
+  "perfil": "ADMIN"
+}
+```
+
+### Login
+
+```json
+POST /auth/login
+{
+  "email": "admin@email.com",
+  "senha": "123456"
+}
+```
+
+### Criar produto
+
+```json
+POST /produtos
+Authorization: Bearer {{token}}
+{
+  "nome": "Parafuso 5mm",
+  "codigo": "PARA-005",
+  "descricao": "Parafuso de aço inox",
+  "preco": 1.5,
+  "categoria": "Ferragens"
+}
+```
+
+### Registrar movimentação de entrada
+
+```json
+POST /movimentacoes
+Authorization: Bearer {{token}}
+{
+  "produtoId": "<produtoId>",
+  "tipo": "ENTRADA",
+  "quantidade": 10,
+  "motivo": "Compra fornecedor"
+}
+```
+
+### Registrar movimentação de saída
+
+```json
+POST /movimentacoes
+Authorization: Bearer {{token}}
+{
+  "produtoId": "<produtoId>",
+  "tipo": "SAIDA",
+  "quantidade": 5,
+  "motivo": "Venda"
+}
+```
+
+### Consultar saldo atual
+
+```http
+GET /relatorios/saldo
+Authorization: Bearer {{token}}
+```
+
+### Consultar histórico de movimentações
+
+```http
+GET /relatorios/historico
+Authorization: Bearer {{token}}
+```
+
+## Coleção Postman
+
+- Importe `Guardiao-do-Almoxarifado.postman_collection.json`
+- Crie um ambiente com a variável `baseUrl` para `http://localhost:3000`
+- Use `Authorization: Bearer {{token}}` nas requisições protegidas
+
+## Observações
+
+- A senha é armazenada com hash bcrypt.
+- `saldoAtual` só é atualizado por movimentações.
+- Movimentações de saída não permitem saldo negativo.
+- Rotas administrativas exigem perfil `ADMIN`.
 
 ---
 
